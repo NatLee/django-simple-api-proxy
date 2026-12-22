@@ -1,4 +1,4 @@
-"""The code blocks in README.md work as written."""
+"""The code blocks in README.md and docs/ work as written."""
 import re
 import sys
 import textwrap
@@ -18,12 +18,14 @@ from tests.upstream import Upstream, echoed
 
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
+# The README comes first: it holds the quick start, docs/ holds the details.
+DOCS = "\n".join([README] + [page.read_text(encoding="utf-8") for page in sorted((ROOT / "docs").glob("*.md"))])
 # Blocks inside the quick start list are indented; dedent them before running.
-PY_BLOCKS = [textwrap.dedent(block) for block in re.findall(r"```py\n(.*?)```", README, re.S)]
+PY_BLOCKS = [textwrap.dedent(block) for block in re.findall(r"```py\n(.*?)```", DOCS, re.S)]
 
 
 def readme_block(marker):
-    """The first ```py block of the README that contains `marker`."""
+    """The first ```py block of the README and docs/ that contains `marker`."""
     return next(block for block in PY_BLOCKS if marker in block)
 
 
@@ -185,7 +187,7 @@ class PassThroughTests(SimpleTestCase):
                 self.assertEqual(upstream.call_args.kwargs["url"], url)
         self.assertIn("| `GET /my_test_route/items/42/?a=1` | "
                       "`https://httpbin.org/get/items/42/?a=1` | "
-                      "`https://httpbin.org/get/items/42?a=1&username=%23anonymous` |", README)
+                      "`https://httpbin.org/get/items/42?a=1&username=%23anonymous` |", DOCS)
 
     def proxy_to_local_upstream(self):
         upstream = Upstream.start()
@@ -214,6 +216,25 @@ class PassThroughTests(SimpleTestCase):
         self.assertNotIn("cookie", headers)
         self.assertNotIn("authorization", headers)
 
+    def test_members_only_proxy_keeps_the_cookie_and_adds_the_key(self):
+        with override_settings(UPSTREAM_API_KEY="demo-key"):
+            proxy = run_readme_block("class MembersOnlyProxy(APIProxy)")["MembersOnlyProxy"]
+            request = APIRequestFactory().get("/my_test_route/", HTTP_COOKIE="sessionid=abc", HTTP_X_HELLO="world")
+            headers = {name.lower(): value for name, value in proxy().upstream_headers(request).items()}
+
+        self.assertEqual(headers["x-api-key"], "demo-key")
+        self.assertEqual(headers["x-hello"], "world")
+        self.assertNotIn("cookie", headers)
+
+    def test_members_only_proxy_refuses_anonymous_requests(self):
+        proxy = run_readme_block("class MembersOnlyProxy(APIProxy)")["MembersOnlyProxy"]
+
+        with mock.patch("django_simple_api_proxy.views.requests.request") as upstream:
+            resp = proxy.as_view()(APIRequestFactory().get("/my_test_route/"))
+
+        self.assertEqual(resp.status_code, 403)
+        upstream.assert_not_called()
+
     def test_my_api_proxy_refuses_anonymous_requests(self):
         proxy = self.proxy_to_local_upstream()
 
@@ -233,7 +254,7 @@ class ImageTests(SimpleTestCase):
     def test_images_from_this_repo_exist(self):
         # Absolute URLs, so the images also show on PyPI.
         prefix = "https://raw.githubusercontent.com/NatLee/django-simple-api-proxy/main/"
-        paths = re.findall(re.escape(prefix) + r"""([^)\s"']+)""", README)
+        paths = re.findall(re.escape(prefix) + r"""([^)\s"']+)""", DOCS)
 
         self.assertTrue(paths)
         for path in paths:
