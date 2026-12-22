@@ -217,7 +217,7 @@ class ProxyBodyMethodTests(SimpleTestCase):
 
 @mock.patch("django_simple_api_proxy.views.requests.request")
 class SubclassTests(SimpleTestCase):
-    """What the README says a subclass can change."""
+    """What docs/configuration.md says a subclass can change."""
 
     def test_overridden_hooks_are_used_for_every_method(self, upstream):
         class Customised(APIProxy):
@@ -362,7 +362,7 @@ class LoggingTests(SimpleTestCase):
 
     def test_failed_request_log_has_no_body_values_without_diagnose(self, upstream):
         # loguru's default handler prints variable values in tracebacks
-        # (diagnose=True); the README tells users to turn that off.
+        # (diagnose=True); docs/configuration.md tells users to turn that off.
         upstream.side_effect = requests.ConnectionError("no route to host")
         output = []
         sink = logger.add(output.append, level="DEBUG", diagnose=False, backtrace=False,
@@ -398,7 +398,7 @@ class LoggingTests(SimpleTestCase):
 class OpenDecisionTests(SimpleTestCase):
     """Current behaviour the owner has not decided to change yet.
 
-    The README lists these under "Known limitations". If one is changed on purpose,
+    docs/json-mode.md lists these under "Known limitations". If one is changed on purpose,
     change its test with it. (The third one, query strings dropped for POST, PUT,
     PATCH and DELETE, is `ProxyBodyMethodTests.test_query_string_is_not_forwarded`.)
     """
